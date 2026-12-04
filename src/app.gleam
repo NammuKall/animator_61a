@@ -1,13 +1,18 @@
 //// Animator -- an application for program-generated drawings.
 
 import builtins
+import data
 import drawing
 import editor
 import errors
+import examples
+import gleam/dynamic/decode
 import gleam/float
 import gleam/int
+import gleam/json
 import gleam/list
 import gleam/result
+import gleam/string
 import lustre
 import lustre/attribute as attr
 import lustre/effect.{type Effect}
@@ -41,6 +46,9 @@ const default_shape = 10
 
 const default_speed = 1.0
 
+/// Single localStorage key for the whole library + which drawing is open.
+const storage_key = "animator-library"
+
 // ── Model ──────────────────────────────────────────────────────────────────────
 
 pub type Model {
@@ -55,6 +63,10 @@ pub type Model {
     shape_slider: Int,
     // Playback rate: 1.0 is normal; negative plays backward.
     speed: Float,
+    // Named drawings in the library (name, source).
+    drawings: List(#(String, String)),
+    // Name of the drawing currently open in the editor.
+    current: String,
   )
 }
 
@@ -62,26 +74,140 @@ pub type Msg {
   SetCode(String)
   SetShapeSlider(Int)
   SetSpeed(Float)
+  // "" means the "new drawing" option was chosen.
+  SelectDrawing(String)
 
   // Layout controls
   ToggleCode
 }
 
+// ── Library persistence ────────────────────────────────────────────────────────
+
+fn encode_library(current: String, drawings: List(#(String, String))) -> String {
+  json.object([
+    #("current", json.string(current)),
+    #(
+      "drawings",
+      json.array(drawings, fn(pair) {
+        let #(name, source) = pair
+        json.object([
+          #("name", json.string(name)),
+          #("source", json.string(source)),
+        ])
+      }),
+    ),
+  ])
+  |> json.to_string
+}
+
+fn drawing_decoder() -> decode.Decoder(#(String, String)) {
+  use name <- decode.field("name", decode.string)
+  use source <- decode.field("source", decode.string)
+  decode.success(#(name, source))
+}
+
+fn library_decoder() -> decode.Decoder(#(String, List(#(String, String)))) {
+  use current <- decode.field("current", decode.string)
+  use drawings <- decode.field("drawings", decode.list(drawing_decoder()))
+  decode.success(#(current, drawings))
+}
+
+fn save_library(current: String, drawings: List(#(String, String))) -> Nil {
+  data.storage_set(storage_key, encode_library(current, drawings))
+}
+
+fn save_effect(current: String, drawings: List(#(String, String))) -> Effect(Msg) {
+  effect.from(fn(_dispatch) { save_library(current, drawings) })
+}
+
+fn upsert_drawing(
+  drawings: List(#(String, String)),
+  name: String,
+  source: String,
+) -> List(#(String, String)) {
+  case list.any(drawings, fn(d) { d.0 == name }) {
+    True ->
+      list.map(drawings, fn(d) {
+        case d.0 == name {
+          True -> #(name, source)
+          False -> d
+        }
+      })
+    False -> list.append(drawings, [#(name, source)])
+  }
+}
+
+fn source_of(
+  drawings: List(#(String, String)),
+  name: String,
+) -> Result(String, Nil) {
+  list.find_map(drawings, fn(d) {
+    case d.0 == name {
+      True -> Ok(d.1)
+      False -> Error(Nil)
+    }
+  })
+}
+
+fn first_drawing(
+  drawings: List(#(String, String)),
+) -> #(String, String) {
+  case drawings {
+    [first, ..] -> first
+    [] -> #("drawing", default_code)
+  }
+}
+
+/// Load the library from localStorage, or fall back to the starter examples.
+fn load_library() -> #(String, List(#(String, String))) {
+  let fallback = {
+    let drawings = examples.all
+    let #(name, _) = first_drawing(drawings)
+    #(name, drawings)
+  }
+  case data.storage_get(storage_key) {
+    Error(_) -> fallback
+    Ok(raw) ->
+      case json.parse(from: raw, using: library_decoder()) {
+        Error(_) -> fallback
+        Ok(#(current, drawings)) ->
+          case drawings {
+            [] -> fallback
+            _ ->
+              case source_of(drawings, current) {
+                Ok(_) -> #(current, drawings)
+                Error(_) -> {
+                  let #(name, _) = first_drawing(drawings)
+                  #(name, drawings)
+                }
+              }
+          }
+      }
+  }
+}
+
 // ── Init ───────────────────────────────────────────────────────────────────────
 
 pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
+  let #(current, drawings) = load_library()
+  let source = case source_of(drawings, current) {
+    Ok(s) -> s
+    Error(_) -> default_code
+  }
   #(
     Model(
-      source: "",
+      source: source,
       code_open: True,
       error: "",
       shape_slider: default_shape,
       speed: default_speed,
+      drawings: drawings,
+      current: current,
     ),
-    // Effects that happen automatically at the start go here.
+    // Mount the editor and evaluate the restored (or example) drawing.
     effect.batch([
-      editor.mount(default_code, SetCode),
-      effect.from(fn(dispatch) { dispatch(SetCode(default_code)) }),
+      editor.mount(source, SetCode),
+      effect.from(fn(dispatch) { dispatch(SetCode(source)) }),
     ]),
   )
 }
@@ -123,15 +249,57 @@ fn refresh_drawing(
   shape_slider: Int,
   restart: Bool,
 ) -> #(Model, Effect(Msg)) {
+  // Keep the open drawing's text in the library (even when it doesn't parse).
+  let drawings = upsert_drawing(model.drawings, model.current, source)
+  let model =
+    Model(..model, source: source, shape_slider: shape_slider, drawings: drawings)
+  let save = save_effect(model.current, drawings)
   case run_source(shape_slider, source) {
     Ok(paths) -> #(
-      Model(..model, source: source, shape_slider: shape_slider, error: ""),
-      push_drawing(paths, restart),
+      Model(..model, error: ""),
+      effect.batch([push_drawing(paths, restart), save]),
     )
     Error(msg) -> #(
-      Model(..model, source: source, shape_slider: shape_slider, error: msg),
-      push_drawing([], restart),
+      Model(..model, error: msg),
+      effect.batch([push_drawing([], restart), save]),
     )
+  }
+}
+
+/// Open a drawing by name: remount the editor, evaluate (or show the error),
+/// and remember the selection in localStorage.
+fn open_drawing(
+  model: Model,
+  name: String,
+  source: String,
+) -> #(Model, Effect(Msg)) {
+  let drawings = upsert_drawing(model.drawings, name, source)
+  let model =
+    Model(..model, current: name, source: source, drawings: drawings)
+  let save = save_effect(name, drawings)
+  let mount = editor.mount(source, SetCode)
+  case run_source(model.shape_slider, source) {
+    Ok(paths) -> #(
+      Model(..model, error: ""),
+      effect.batch([mount, push_drawing(paths, True), save]),
+    )
+    Error(msg) -> #(
+      Model(..model, error: msg),
+      effect.batch([mount, push_drawing([], True), save]),
+    )
+  }
+}
+
+fn create_drawing(model: Model) -> #(Model, Effect(Msg)) {
+  // prompt_drawing_name returns "" when the user cancels or leaves it blank.
+  case string.trim(data.prompt_drawing_name()) {
+    "" -> #(model, effect.none())
+    name ->
+      case source_of(model.drawings, name) {
+        // Name already exists: just open that drawing.
+        Ok(source) -> open_drawing(model, name, source)
+        Error(_) -> open_drawing(model, name, default_code)
+      }
   }
 }
 
@@ -141,7 +309,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
     ToggleCode -> #(Model(..model, code_open: !model.code_open), effect.none())
 
-    // After each keystroke in the editor, evaluate draw and refresh the canvas.
+    // After each keystroke in the editor, evaluate draw, refresh the canvas,
+    // and autosave the typed source into the library.
     SetCode(text) -> refresh_drawing(model, text, model.shape_slider, True)
 
     // Shape slider: re-run draw with the new value; do not touch speed.
@@ -150,6 +319,18 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
 
     // Speed slider: change playback rate only; leave the drawing alone.
     SetSpeed(rate) -> #(Model(..model, speed: rate), push_speed(rate))
+
+    // Drawing picker: "" is the "new drawing" option, not a real name.
+    SelectDrawing("") -> create_drawing(model)
+    SelectDrawing(name) ->
+      case name == model.current {
+        True -> #(model, effect.none())
+        False ->
+          case source_of(model.drawings, name) {
+            Ok(source) -> open_drawing(model, name, source)
+            Error(_) -> #(model, effect.none())
+          }
+      }
   }
 }
 
@@ -176,9 +357,34 @@ pub fn view(model: Model) -> Element(Msg) {
 fn view_anim(model: Model) -> Element(Msg) {
   html.div([attr.class("canvas-area")], [
     view_reveal_code(model),
+    view_drawing_select(model),
     html.canvas([attr.id("animation-canvas"), attr.class("canvas")]),
     view_controls(model),
     view_error(model),
+  ])
+}
+
+fn view_drawing_select(model: Model) -> Element(Msg) {
+  let drawing_options =
+    list.map(model.drawings, fn(d) {
+      let #(name, _) = d
+      html.option(
+        [attr.value(name), attr.selected(name == model.current)],
+        name,
+      )
+    })
+  let new_option =
+    html.option([attr.value("")], "New drawing…")
+  html.label([attr.class("drawing-picker")], [
+    html.span([attr.class("control-label")], [html.text("Drawing")]),
+    html.select(
+      [
+        attr.attribute("data-test-id", "drawing-select"),
+        attr.value(model.current),
+        event.on_change(SelectDrawing),
+      ],
+      list.append(drawing_options, [new_option]),
+    ),
   ])
 }
 
