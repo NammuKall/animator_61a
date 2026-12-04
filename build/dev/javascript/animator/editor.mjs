@@ -7,6 +7,7 @@ import * as $html from "../lustre/lustre/element/html.mjs";
 import * as $event from "../lustre/lustre/event.mjs";
 import { mountEditor as do_mount } from "./editor_ffi.mjs";
 import {
+  toList,
   List$Empty$const as $List$Empty$const,
   prepend as listPrepend,
   CustomType as $CustomType,
@@ -112,34 +113,48 @@ function ref_group(title, entries) {
 }
 
 function functions() {
-  return listPrepend(
+  return toList([
     new RefEntry(
       "random(min: Int, max: Int) -> Int",
       "a random int in [min, max)",
     ),
-    listPrepend(
-      new RefEntry("abs(n: Int) -> Int", "the absolute value of `n`"),
-      listPrepend(
-        new RefEntry(
-          "Point(x: Int, y: Int)",
-          "a point on the canvas: (0, 0) is the center, x and y run from -500 to 500, and y grows downward",
-        ),
-        listPrepend(
-          new RefEntry(
-            "Line(start: Point, end: Point)",
-            "a straight-line shape",
-          ),
-          listPrepend(
-            new RefEntry(
-              "Path(shape, start: Int, end: Int, thickness: Int)",
-              "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",
-            ),
-            $List$Empty$const,
-          ),
-        ),
-      ),
+    new RefEntry("abs(n: Int) -> Int", "the absolute value of `n`"),
+    new RefEntry(
+      "Point(x: Int, y: Int)",
+      "a point on the canvas: (0, 0) is the center, x and y run from -500 to 500, and y grows downward",
     ),
-  );
+    new RefEntry("Line(start: Point, end: Point)", "a straight-line shape"),
+    new RefEntry("Circle(center: Point, radius: Int)", "a full circle"),
+    new RefEntry(
+      "Arc(center, radius, start_deg, end_deg)",
+      "part of a circle; 0° is right and 90° is down",
+    ),
+    new RefEntry("Ellipse(center, rx, ry)", "a full oval"),
+    new RefEntry(
+      "EllipseArc(center, rx, ry, start_deg, end_deg)",
+      "part of an oval, with the same angles as Arc",
+    ),
+    new RefEntry("Quad(start, control, end)", "a bend pulled toward one point"),
+    new RefEntry("Cubic(start, c1, c2, end)", "a bend pulled toward two points"),
+    new RefEntry("Curve(points)", "a smooth open curve through the points"),
+    new RefEntry(
+      "Ngon(center, radius, sides, turn)",
+      "a regular polygon; turn rotates it in degrees",
+    ),
+    new RefEntry(
+      "Poly(points: List(Point))",
+      "a closed outline through the points",
+    ),
+    new RefEntry(
+      "Color(r: Int, g: Int, b: Int)",
+      "a color, each channel in 0..255",
+    ),
+    new RefEntry("Paint(shape, color)", "the shape, stroked in that color"),
+    new RefEntry(
+      "Path(shape, start: Int, end: Int, thickness: Int)",
+      "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",
+    ),
+  ]);
 }
 
 function inputs() {

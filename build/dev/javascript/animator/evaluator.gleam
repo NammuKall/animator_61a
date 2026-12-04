@@ -31,6 +31,17 @@ pub const constructors: List(Constructor) = [
   #("Point", ["x", "y"]),
   #("Line", ["start", "end"]),
   #("Path", ["shape", "start", "end", "thickness"]),
+  #("Color", ["r", "g", "b"]),
+  #("Circle", ["center", "radius"]),
+  #("Arc", ["center", "radius", "start_deg", "end_deg"]),
+  #("Ellipse", ["center", "rx", "ry"]),
+  #("EllipseArc", ["center", "rx", "ry", "start_deg", "end_deg"]),
+  #("Quad", ["start", "control", "end"]),
+  #("Cubic", ["start", "c1", "c2", "end"]),
+  #("Curve", ["points"]),
+  #("Ngon", ["center", "radius", "sides", "turn"]),
+  #("Poly", ["points"]),
+  #("Paint", ["shape", "color"]),
 ]
 
 /// The name-to-value bindings of a local frame (an immutable Gleam Dict).

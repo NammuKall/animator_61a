@@ -9,7 +9,10 @@ import gleam/int
 import gleam/list
 import gleam/result
 import limits
-import shape.{type Path, type Point, type Shape, Line, Path, Point}
+import shape.{
+  type Color, type Path, type Point, type Shape, Arc, Circle, Color, Cubic, Curve,
+  Ellipse, EllipseArc, Line, Ngon, Paint, Path, Point, Poly, Quad,
+}
 
 /// Call the program's draw function on shape_slider, returning its list of
 /// paths or the evaluation error, so the app can show failures.
@@ -53,7 +56,75 @@ fn to_shape(v: Value) -> Result(Shape, EvalError) {
       use b <- result.try(to_point(end))
       Ok(Line(a, b))
     }
+    VData("Circle", [center, VInt(radius)]) -> {
+      use c <- result.try(to_point(center))
+      Ok(Circle(c, int.to_float(radius)))
+    }
+    VData("Arc", [center, VInt(radius), VInt(start_deg), VInt(end_deg)]) -> {
+      use c <- result.try(to_point(center))
+      Ok(Arc(
+        c,
+        int.to_float(radius),
+        int.to_float(start_deg),
+        int.to_float(end_deg),
+      ))
+    }
+    VData("Ellipse", [center, VInt(rx), VInt(ry)]) -> {
+      use c <- result.try(to_point(center))
+      Ok(Ellipse(c, int.to_float(rx), int.to_float(ry)))
+    }
+    VData(
+      "EllipseArc",
+      [center, VInt(rx), VInt(ry), VInt(start_deg), VInt(end_deg)],
+    ) -> {
+      use c <- result.try(to_point(center))
+      Ok(EllipseArc(
+        c,
+        int.to_float(rx),
+        int.to_float(ry),
+        int.to_float(start_deg),
+        int.to_float(end_deg),
+      ))
+    }
+    VData("Quad", [start, control, end]) -> {
+      use a <- result.try(to_point(start))
+      use c <- result.try(to_point(control))
+      use b <- result.try(to_point(end))
+      Ok(Quad(a, c, b))
+    }
+    VData("Cubic", [start, c1, c2, end]) -> {
+      use a <- result.try(to_point(start))
+      use u <- result.try(to_point(c1))
+      use v <- result.try(to_point(c2))
+      use b <- result.try(to_point(end))
+      Ok(Cubic(a, u, v, b))
+    }
+    VData("Curve", [VList(items)]) -> {
+      use pts <- result.try(list.try_map(items, to_point))
+      Ok(Curve(pts))
+    }
+    VData("Ngon", [center, VInt(radius), VInt(sides), VInt(turn)]) -> {
+      use c <- result.try(to_point(center))
+      Ok(Ngon(c, int.to_float(radius), sides, int.to_float(turn)))
+    }
+    VData("Poly", [VList(items)]) -> {
+      use pts <- result.try(list.try_map(items, to_point))
+      Ok(Poly(pts))
+    }
+    VData("Paint", [shape, color]) -> {
+      use s <- result.try(to_shape(shape))
+      use c <- result.try(to_color(color))
+      Ok(Paint(s, c))
+    }
     _ -> Error(BadDrawing("a Path's shape must be a recognized shape"))
+  }
+}
+
+fn to_color(v: Value) -> Result(Color, EvalError) {
+  case v {
+    VData("Color", [VInt(r), VInt(g), VInt(b)]) ->
+      Ok(Color(int.to_float(r), int.to_float(g), int.to_float(b)))
+    _ -> Error(BadDrawing("expected a Color"))
   }
 }
 

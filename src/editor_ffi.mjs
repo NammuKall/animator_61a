@@ -62,37 +62,50 @@ function loadCodeMirror() {
     const { tags: t } = highlight;
     const theme = view.EditorView.theme(
       {
-        "&": { color: "#d4c5a0", backgroundColor: "#0d0d1a", height: "100%" },
+        "&": {
+          color: "var(--ink)",
+          backgroundColor: "var(--editor)",
+          height: "100%",
+          colorScheme: "inherit",
+        },
         ".cm-content": {
-          fontFamily: "monospace",
+          fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
           fontSize: "13px",
-          padding: "16px 0",
+          lineHeight: "1.55",
+          padding: "18px 0 24px",
+          caretColor: "var(--gold)",
         },
         ".cm-gutters": {
-          backgroundColor: "#0d0d1a",
-          color: "#3a3a5e",
+          backgroundColor: "var(--editor)",
+          color: "var(--gutter)",
           border: "none",
+          paddingRight: "4px",
         },
-        ".cm-activeLine": { backgroundColor: "#16162c" },
-        ".cm-activeLineGutter": { backgroundColor: "#16162c" },
+        ".cm-activeLine": { backgroundColor: "var(--gold-dim)" },
+        ".cm-activeLineGutter": {
+          backgroundColor: "transparent",
+          color: "var(--gold)",
+        },
+        ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--gold)" },
         "&.cm-focused .cm-matchingBracket": {
-          backgroundColor: "#2a4a3a",
-          color: "#fff",
+          backgroundColor: "var(--gold-soft)",
+          color: "var(--ink)",
+          borderRadius: "3px",
         },
         ".cm-scroller": { overflow: "auto" },
-        "&.cm-focused": { outline: "1px solid #6a6aaa" },
+        "&.cm-focused": { outline: "none" },
       },
-      { dark: true },
+      { dark: false },
     );
     const highlightStyle = language.HighlightStyle.define([
-      { tag: t.keyword, color: "#c792ea" },
-      { tag: t.comment, color: "#6a7a6a", fontStyle: "italic" },
-      { tag: t.string, color: "#c3e88d" },
-      { tag: t.number, color: "#f78c6c" },
-      { tag: [t.atom, t.bool], color: "#82aaff" },
-      { tag: t.typeName, color: "#ffcb6b" },
-      { tag: t.variableName, color: "#d4c5a0" },
-      { tag: t.operator, color: "#89ddff" },
+      { tag: t.keyword, color: "var(--gold)" },
+      { tag: t.comment, color: "var(--comment)", fontStyle: "italic" },
+      { tag: t.string, color: "var(--string)" },
+      { tag: t.number, color: "var(--number)" },
+      { tag: [t.atom, t.bool], color: "var(--atom)" },
+      { tag: t.typeName, color: "var(--type)" },
+      { tag: t.variableName, color: "var(--ink)" },
+      { tag: t.operator, color: "var(--operator)" },
     ]);
     const gleam = defineGleam(language.StreamLanguage);
 

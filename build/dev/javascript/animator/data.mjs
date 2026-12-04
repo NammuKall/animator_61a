@@ -35,7 +35,32 @@ export const Library$Library$0 = (value) => value.current;
 export const Library$Library$drawings = (value) => value.drawings;
 export const Library$Library$1 = (value) => value.drawings;
 
-const storage_key = "animator-library";
+const theme_key = "animator-theme";
+
+const storage_key = "animator-library-v9";
+
+/**
+ * True when this browser last chose the light page.
+ */
+export function load_light() {
+  let $ = storage_get(theme_key);
+  if ($ instanceof Ok && $[0] === "light") {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+/**
+ * Remember the light or dark page across reloads.
+ */
+export function save_light(light) {
+  if (light) {
+    return storage_set(theme_key, "light");
+  } else {
+    return storage_set(theme_key, "dark");
+  }
+}
 
 /**
  * The examples, used when this browser has no saved library.

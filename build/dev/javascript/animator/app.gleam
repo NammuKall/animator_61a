@@ -33,7 +33,7 @@ pub const video_url = ""
 /// Set to True if you would like your video included in the course gallery.
 pub const include_video_in_gallery = False
 
-const new_drawing_source = "fn draw(shape_slider: Int) -> List(Path) {\n  [Path(Line(Point(0, 0), Point(shape_slider, shape_slider)), 0, 10, 2)]\n}\n"
+const new_drawing_source = "fn draw(shape_slider: Int) -> List(Path) {\n  [Path(Paint(Circle(Point(0, 0), 30 + shape_slider), Color(232, 224, 208)), 0, 12, 4)]\n}\n"
 
 // ── Model ──────────────────────────────────────────────────────────────────────
 
@@ -54,6 +54,8 @@ pub type Model {
     drawings: List(#(String, String)),
     // Bumped so the drawing menu redraws after a cancelled "new drawing".
     generation: Int,
+    // Light page when True. Drawings stay readable in either mode.
+    light: Bool,
   )
 }
 
@@ -67,6 +69,7 @@ pub type Msg {
   SelectDrawing(String)
   CreateDrawing(String)
   Restart
+  ToggleTheme
 }
 
 // ── Init ───────────────────────────────────────────────────────────────────────
@@ -84,6 +87,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       current: library.current,
       drawings: library.drawings,
       generation: 0,
+      light: data.load_light(),
     )
   #(
     model,
@@ -158,6 +162,14 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       }
 
     Restart -> #(model, effect.from(fn(_) { render.reset_clock() }))
+
+    ToggleTheme -> {
+      let light = !model.light
+      #(
+        Model(..model, light: light),
+        effect.from(fn(_) { data.save_light(light) }),
+      )
+    }
   }
 }
 
@@ -271,8 +283,8 @@ fn render_paths_from(
 
 fn color_at(index: Int) -> String {
   let colors = [
-    "#e8d8b0", "#89ddff", "#c3e88d", "#f78c6c", "#c792ea", "#ffcb6b", "#82aaff",
-    "#f07178",
+    "#f0e6d2", "#e2b15a", "#9ec4c8", "#d7a08a", "#c4b49a", "#efe6c8", "#8aa8b5",
+    "#e8d5b5",
   ]
   case list.drop(colors, index % 8) {
     [color, ..] -> color
@@ -286,9 +298,11 @@ fn color_at(index: Int) -> String {
 // the right. The code column can be hidden to expand the right pane.
 
 pub fn view(model: Model) -> Element(Msg) {
-  let app_class = case model.code_open {
-    True -> "app"
-    False -> "app code-hidden"
+  let app_class = case model.code_open, model.light {
+    True, False -> "app"
+    False, False -> "app code-hidden"
+    True, True -> "app light"
+    False, True -> "app code-hidden light"
   }
   // The code column still exists even when hidden (CSS collapses it) so the
   // mounted CodeMirror editor keeps its state across show/hide.
@@ -380,7 +394,23 @@ fn view_controls(model: Model) -> Element(Msg) {
       ],
       [html.text("Restart")],
     ),
+    theme_button(model),
   ])
+}
+
+fn theme_button(model: Model) -> Element(Msg) {
+  let #(label, title) = case model.light {
+    True -> #("Dark", "Switch to dark mode")
+    False -> #("Light", "Switch to light mode")
+  }
+  html.button(
+    [
+      attr.class("icon-btn theme-btn"),
+      attr.attribute("title", title),
+      event.on_click(ToggleTheme),
+    ],
+    [html.text(label)],
+  )
 }
 
 fn view_error(model: Model) -> Element(Msg) {

@@ -31,7 +31,7 @@ import * as $shape from "./shape.mjs";
 const FILEPATH = "src/app.gleam";
 
 export class Model extends $CustomType {
-  constructor(source, code_open, output, shape, speed, current, drawings, generation) {
+  constructor(source, code_open, output, shape, speed, current, drawings, generation, light) {
     super();
     this.source = source;
     this.code_open = code_open;
@@ -41,9 +41,10 @@ export class Model extends $CustomType {
     this.current = current;
     this.drawings = drawings;
     this.generation = generation;
+    this.light = light;
   }
 }
-export const Model$Model = (source, code_open, output, shape, speed, current, drawings, generation) =>
+export const Model$Model = (source, code_open, output, shape, speed, current, drawings, generation, light) =>
   new Model(source,
   code_open,
   output,
@@ -51,7 +52,8 @@ export const Model$Model = (source, code_open, output, shape, speed, current, dr
   speed,
   current,
   drawings,
-  generation);
+  generation,
+  light);
 export const Model$isModel = (value) => value instanceof Model;
 export const Model$Model$source = (value) => value.source;
 export const Model$Model$0 = (value) => value.source;
@@ -69,6 +71,8 @@ export const Model$Model$drawings = (value) => value.drawings;
 export const Model$Model$6 = (value) => value.drawings;
 export const Model$Model$generation = (value) => value.generation;
 export const Model$Model$7 = (value) => value.generation;
+export const Model$Model$light = (value) => value.light;
+export const Model$Model$8 = (value) => value.light;
 
 export class SetCode extends $CustomType {
   constructor($0) {
@@ -130,7 +134,12 @@ export const Msg$Restart$const = new Restart();
 export const Msg$Restart = () => Msg$Restart$const;
 export const Msg$isRestart = (value) => value instanceof Restart;
 
-const new_drawing_source = "fn draw(shape_slider: Int) -> List(Path) {\n  [Path(Line(Point(0, 0), Point(shape_slider, shape_slider)), 0, 10, 2)]\n}\n";
+export class ToggleTheme extends $CustomType {}
+export const Msg$ToggleTheme$const = new ToggleTheme();
+export const Msg$ToggleTheme = () => Msg$ToggleTheme$const;
+export const Msg$isToggleTheme = (value) => value instanceof ToggleTheme;
+
+const new_drawing_source = "fn draw(shape_slider: Int) -> List(Path) {\n  [Path(Paint(Circle(Point(0, 0), 30 + shape_slider), Color(232, 224, 208)), 0, 12, 4)]\n}\n";
 
 /**
  * Your app's public address, once you've deployed it in Problem 13, such as
@@ -165,6 +174,7 @@ export function init(_) {
     library.current,
     library.drawings,
     0,
+    $data.load_light(),
   );
   return [
     model,
@@ -205,6 +215,7 @@ function open_drawing(model, name) {
         name,
         model.drawings,
         model.generation + 1,
+        model.light,
       ),
       $effect.batch(
         listPrepend(
@@ -266,18 +277,18 @@ function parse_rate(raw) {
 
 function color_at(index) {
   let colors = listPrepend(
-    "#e8d8b0",
+    "#f0e6d2",
     listPrepend(
-      "#89ddff",
+      "#e2b15a",
       listPrepend(
-        "#c3e88d",
+        "#9ec4c8",
         listPrepend(
-          "#f78c6c",
+          "#d7a08a",
           listPrepend(
-            "#c792ea",
+            "#c4b49a",
             listPrepend(
-              "#ffcb6b",
-              listPrepend("#82aaff", listPrepend("#f07178", $List$Empty$const)),
+              "#efe6c8",
+              listPrepend("#8aa8b5", listPrepend("#e8d5b5", $List$Empty$const)),
             ),
           ),
         ),
@@ -347,6 +358,7 @@ function present(model, source, reset) {
     model.current,
     drawings,
     model.generation,
+    model.light,
   );
   return [
     next,
@@ -390,6 +402,7 @@ export function update(model, msg) {
         model.current,
         model.drawings,
         model.generation,
+        model.light,
       ),
       $effect.none(),
     ];
@@ -408,6 +421,7 @@ export function update(model, msg) {
           model.current,
           model.drawings,
           model.generation,
+          model.light,
         ),
         model.source,
         false,
@@ -430,6 +444,7 @@ export function update(model, msg) {
           model.current,
           model.drawings,
           model.generation,
+          model.light,
         ),
         $effect.from((_) => { return $render.set_speed(rate); }),
       ];
@@ -465,6 +480,7 @@ export function update(model, msg) {
           model.current,
           model.drawings,
           model.generation + 1,
+          model.light,
         ),
         $effect.none(),
       ];
@@ -485,12 +501,29 @@ export function update(model, msg) {
           model.current,
           drawings,
           model.generation,
+          model.light,
         ),
         name$1,
       );
     }
-  } else {
+  } else if (msg instanceof Restart) {
     return [model, $effect.from((_) => { return $render.reset_clock(); })];
+  } else {
+    let light = !model.light;
+    return [
+      new Model(
+        model.source,
+        model.code_open,
+        model.output,
+        model.shape,
+        model.speed,
+        model.current,
+        model.drawings,
+        model.generation,
+        light,
+      ),
+      $effect.from((_) => { return $data.save_light(light); }),
+    ];
   }
 }
 
@@ -505,6 +538,29 @@ function view_error(model) {
       listPrepend($html.text(message), $List$Empty$const),
     );
   }
+}
+
+function theme_button(model) {
+  let _block;
+  let $1 = model.light;
+  if ($1) {
+    _block = ["Dark", "Switch to dark mode"];
+  } else {
+    _block = ["Light", "Switch to light mode"];
+  }
+  let $ = _block;
+  let label = $[0];
+  let title = $[1];
+  return $html.button(
+    listPrepend(
+      $attr.class$("icon-btn theme-btn"),
+      listPrepend(
+        $attr.attribute("title", title),
+        listPrepend($event.on_click(Msg$ToggleTheme$const), $List$Empty$const),
+      ),
+    ),
+    listPrepend($html.text(label), $List$Empty$const),
+  );
 }
 
 function view_controls(model) {
@@ -674,7 +730,7 @@ function view_controls(model) {
               ),
               listPrepend($html.text("Restart"), $List$Empty$const),
             ),
-            $List$Empty$const,
+            listPrepend(theme_button(model), $List$Empty$const),
           ),
         ),
       ),
@@ -730,8 +786,15 @@ function view_anim(model) {
 export function view(model) {
   let _block;
   let $ = model.code_open;
+  let $1 = model.light;
   if ($) {
-    _block = "app";
+    if ($1) {
+      _block = "app light";
+    } else {
+      _block = "app";
+    }
+  } else if ($1) {
+    _block = "app code-hidden light";
   } else {
     _block = "app code-hidden";
   }
@@ -756,15 +819,15 @@ export function main() {
       "let_assert",
       FILEPATH,
       "app",
-      416,
+      446,
       "main",
       "Pattern match failed, no pattern matched the value.",
       {
         value: $,
-        start: 12425,
-        end: 12474,
-        pattern_start: 12436,
-        pattern_end: 12441
+        start: 13225,
+        end: 13274,
+        pattern_start: 13236,
+        pattern_end: 13241
       }
     )
   }

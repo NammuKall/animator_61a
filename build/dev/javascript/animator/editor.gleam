@@ -80,6 +80,26 @@ fn functions() -> List(RefEntry) {
       "a point on the canvas: (0, 0) is the center, x and y run from -500 to 500, and y grows downward",
     ),
     RefEntry("Line(start: Point, end: Point)", "a straight-line shape"),
+    RefEntry("Circle(center: Point, radius: Int)", "a full circle"),
+    RefEntry(
+      "Arc(center, radius, start_deg, end_deg)",
+      "part of a circle; 0° is right and 90° is down",
+    ),
+    RefEntry("Ellipse(center, rx, ry)", "a full oval"),
+    RefEntry(
+      "EllipseArc(center, rx, ry, start_deg, end_deg)",
+      "part of an oval, with the same angles as Arc",
+    ),
+    RefEntry("Quad(start, control, end)", "a bend pulled toward one point"),
+    RefEntry("Cubic(start, c1, c2, end)", "a bend pulled toward two points"),
+    RefEntry("Curve(points)", "a smooth open curve through the points"),
+    RefEntry(
+      "Ngon(center, radius, sides, turn)",
+      "a regular polygon; turn rotates it in degrees",
+    ),
+    RefEntry("Poly(points: List(Point))", "a closed outline through the points"),
+    RefEntry("Color(r: Int, g: Int, b: Int)", "a color, each channel in 0..255"),
+    RefEntry("Paint(shape, color)", "the shape, stroked in that color"),
     RefEntry(
       "Path(shape, start: Int, end: Int, thickness: Int)",
       "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",

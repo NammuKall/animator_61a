@@ -8,7 +8,11 @@ import gleam/list
 import gleam/result
 import gleam/string
 
-const storage_key = "animator-library"
+// A new key starts a fresh library, so the Little Prince opens instead of an
+// older saved copy of the examples.
+const storage_key = "animator-library-v9"
+
+const theme_key = "animator-theme"
 
 /// One saved library: the open drawing's name, then every drawing's name and source.
 pub type Library {
@@ -34,6 +38,22 @@ pub fn storage_set(key: String, value: String) -> Nil
 pub fn prompt_drawing_name() -> String
 
 // ── Load and save ─────────────────────────────────────────────────────────────
+
+/// True when this browser last chose the light page.
+pub fn load_light() -> Bool {
+  case storage_get(theme_key) {
+    Ok("light") -> True
+    _ -> False
+  }
+}
+
+/// Remember the light or dark page across reloads.
+pub fn save_light(light: Bool) -> Nil {
+  case light {
+    True -> storage_set(theme_key, "light")
+    False -> storage_set(theme_key, "dark")
+  }
+}
 
 /// The examples, used when this browser has no saved library.
 pub fn examples_library() -> Library {

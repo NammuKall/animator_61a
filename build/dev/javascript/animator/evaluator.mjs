@@ -11,6 +11,7 @@ import { MissingFunction, TypeError } from "./errors.mjs";
 import {
   Ok,
   Error,
+  toList,
   Empty as $Empty,
   List$Empty$const as $List$Empty$const,
   prepend as listPrepend,
@@ -323,34 +324,106 @@ export const Pattern$PList$1 = (value) => value.rest;
 /**
  * Rather than supporting new types, this interpreter uses a fixed set.
  */
-export const constructors = /* @__PURE__ */ listPrepend(
+export const constructors = /* @__PURE__ */ toList([
   [
     "Point",
     /* @__PURE__ */ listPrepend("x", listPrepend("y", $List$Empty$const)),
   ],
-  listPrepend(
-    [
-      "Line",
-      /* @__PURE__ */ listPrepend(
+  [
+    "Line",
+    /* @__PURE__ */ listPrepend("start", listPrepend("end", $List$Empty$const)),
+  ],
+  [
+    "Path",
+    /* @__PURE__ */ listPrepend(
+      "shape",
+      listPrepend(
         "start",
-        listPrepend("end", $List$Empty$const),
+        listPrepend("end", listPrepend("thickness", $List$Empty$const)),
       ),
-    ],
-    listPrepend(
-      [
-        "Path",
-        /* @__PURE__ */ listPrepend(
-          "shape",
-          listPrepend(
-            "start",
-            listPrepend("end", listPrepend("thickness", $List$Empty$const)),
-          ),
-        ),
-      ],
-      $List$Empty$const,
     ),
-  ),
-);
+  ],
+  [
+    "Color",
+    /* @__PURE__ */ listPrepend(
+      "r",
+      listPrepend("g", listPrepend("b", $List$Empty$const)),
+    ),
+  ],
+  [
+    "Circle",
+    /* @__PURE__ */ listPrepend(
+      "center",
+      listPrepend("radius", $List$Empty$const),
+    ),
+  ],
+  [
+    "Arc",
+    /* @__PURE__ */ listPrepend(
+      "center",
+      listPrepend(
+        "radius",
+        listPrepend("start_deg", listPrepend("end_deg", $List$Empty$const)),
+      ),
+    ),
+  ],
+  [
+    "Ellipse",
+    /* @__PURE__ */ listPrepend(
+      "center",
+      listPrepend("rx", listPrepend("ry", $List$Empty$const)),
+    ),
+  ],
+  [
+    "EllipseArc",
+    /* @__PURE__ */ listPrepend(
+      "center",
+      listPrepend(
+        "rx",
+        listPrepend(
+          "ry",
+          listPrepend("start_deg", listPrepend("end_deg", $List$Empty$const)),
+        ),
+      ),
+    ),
+  ],
+  [
+    "Quad",
+    /* @__PURE__ */ listPrepend(
+      "start",
+      listPrepend("control", listPrepend("end", $List$Empty$const)),
+    ),
+  ],
+  [
+    "Cubic",
+    /* @__PURE__ */ listPrepend(
+      "start",
+      listPrepend(
+        "c1",
+        listPrepend("c2", listPrepend("end", $List$Empty$const)),
+      ),
+    ),
+  ],
+  ["Curve", /* @__PURE__ */ listPrepend("points", $List$Empty$const)],
+  [
+    "Ngon",
+    /* @__PURE__ */ listPrepend(
+      "center",
+      listPrepend(
+        "radius",
+        listPrepend("sides", listPrepend("turn", $List$Empty$const)),
+      ),
+    ),
+  ],
+  ["Poly", /* @__PURE__ */ listPrepend("points", $List$Empty$const)],
+  [
+    "Paint",
+    /* @__PURE__ */ listPrepend(
+      "shape",
+      listPrepend("color", $List$Empty$const),
+    ),
+  ],
+]);
 
 /**
  * A short description for error messages that omits list or record contents.

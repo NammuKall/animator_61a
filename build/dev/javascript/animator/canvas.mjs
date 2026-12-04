@@ -28,6 +28,14 @@ const MAX_FRAMES_WITHOUT_CANVAS = 600;
 // Replace the drawing being animated. `pathList` is the List(RenderPath) built
 // by render.gleam; each path's points are packed into a flat Float64Array so
 // the per-frame draw loop touches only contiguous numbers.
+export function cos(radians) {
+  return Math.cos(radians);
+}
+
+export function sin(radians) {
+  return Math.sin(radians);
+}
+
 export function setDrawing(pathList) {
   const paths = [];
   for (const p of pathList) {
