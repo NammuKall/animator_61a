@@ -1,0 +1,502 @@
+/* All styling for the Animator app. Its code only attaches class names. */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+
+/* ── Layout: two columns ─────────────────────────────────────────────────── */
+
+.app {
+  --ink: #f0e6d4;
+  --editor: #100e0c;
+  --gold: #e2b15a;
+  --gold-dim: rgba(226, 177, 90, 0.06);
+  --gold-soft: rgba(226, 177, 90, 0.18);
+  --gutter: #5c5146;
+  --comment: #6d6458;
+  --string: #c9d7c2;
+  --number: #e7c98a;
+  --atom: #9ec4c8;
+  --type: #f0d78c;
+  --operator: #d7a15a;
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  gap: 14px;
+  padding: 14px;
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse at 12% 0%, #2a2118 0%, transparent 42%),
+    radial-gradient(ellipse at 88% 100%, #1a2428 0%, transparent 46%),
+    #0c0a09;
+  color: #f0e6d4;
+  font-family: "Iowan Old Style", Palatino, Georgia, serif;
+  font-size: 14px;
+}
+
+/* Left column: the code editor. */
+.code-col {
+  width: 42%;
+  min-width: 320px;
+  max-width: 720px;
+  flex-shrink: 0;
+  display: flex;
+  border-radius: 22px;
+  background:
+    linear-gradient(180deg, rgba(255, 236, 210, 0.04), transparent 80px),
+    #14110e;
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 236, 210, 0.07);
+}
+
+/* The code column stays in the DOM when collapsed, so CodeMirror keeps its
+   state; hiding it gives the right column the full width. */
+.app.code-hidden .code-col { display: none; }
+
+/* A small button (the code pane's collapse toggle, and Restart). */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #3a3126, #2a241c);
+  color: #f0e6d4;
+  border: 1px solid rgba(226, 177, 90, 0.35);
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  padding: 7px 14px;
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 236, 210, 0.12);
+  transition: transform 160ms ease, background 160ms ease, color 160ms ease;
+}
+.icon-btn:hover {
+  background: linear-gradient(180deg, #4a3d2c, #332a20);
+  color: #f3d48a;
+  transform: translateY(-1px);
+}
+.icon-btn:active { transform: translateY(0); }
+
+/* ── Code panel (left column) ───────────────────────────────────────────── */
+
+.code-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 14px;
+  background: transparent;
+}
+.code-title {
+  color: #f3d48a;
+  font-family: "Iowan Old Style", Palatino, Georgia, serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: lowercase;
+}
+.code-title::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: #e2b15a;
+  box-shadow: 0 0 10px rgba(226, 177, 90, 0.8);
+  vertical-align: 1px;
+}
+
+/* Wrapper holding the editor. */
+.code-editor-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  margin: 0 12px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #100e0c;
+  box-shadow: inset 0 0 0 1px rgba(255, 236, 210, 0.05);
+}
+/* CodeMirror mount node: grows to fill the panel. */
+.code-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  background: #100e0c;
+}
+.code-editor .cm-editor { width: 100%; height: 100%; }
+
+/* Collapsible reference of the built-ins available to draw functions. */
+.reference {
+  margin: 12px 12px 12px;
+  border-radius: 14px;
+  background: rgba(255, 236, 210, 0.03);
+  box-shadow: inset 0 0 0 1px rgba(255, 236, 210, 0.06);
+  overflow: hidden;
+}
+.reference-summary {
+  padding: 9px 14px;
+  cursor: pointer;
+  color: #c4b49a;
+  font-family: "Iowan Old Style", Palatino, Georgia, serif;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  user-select: none;
+  list-style: none;
+}
+.reference-summary::-webkit-details-marker { display: none; }
+.reference-summary::before {
+  content: "\25B8";
+  display: inline-block;
+  margin-right: 8px;
+  color: #e2b15a;
+  transition: transform 160ms ease;
+}
+.reference[open] .reference-summary::before { transform: rotate(90deg); }
+.reference-summary:hover { color: #f3d48a; }
+.reference-body {
+  padding: 2px 14px 12px;
+}
+.reference-group { margin-top: 8px; }
+.reference-group-title {
+  color: #e2b15a;
+  font-family: "Iowan Old Style", Palatino, Georgia, serif;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin-bottom: 4px;
+}
+.reference-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 2px 0;
+}
+.reference-sig {
+  color: #f0d78c;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  white-space: pre;
+}
+.reference-desc { color: #8d8172; font-size: 12px; }
+
+/* ── Animation area (right column) ──────────────────────────────────────── */
+
+.canvas-area {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 38%, #2c241c 0%, #16120f 48%, #090807 100%);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 236, 210, 0.06);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 12px 12px 0;
+  padding: 8px 12px;
+  background: rgba(20, 16, 13, 0.72);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 236, 210, 0.08);
+  backdrop-filter: blur(16px);
+  z-index: 2;
+}
+.app.code-hidden .controls { margin-left: 58px; }
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.control-label {
+  color: #c4b49a;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 108px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3a2e22, #6a5432);
+  outline: none;
+  cursor: pointer;
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff4d4, #e2b15a 55%, #a67c32);
+  box-shadow:
+    0 0 0 4px rgba(226, 177, 90, 0.16),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: #e2b15a;
+  box-shadow: 0 0 0 4px rgba(226, 177, 90, 0.16);
+  cursor: pointer;
+}
+.slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #3a2e22;
+}
+
+.drawing-select {
+  appearance: none;
+  background-color: #1c1814;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 L6 6.5 L11 1.5' fill='none' stroke='%23e2b15a' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  color: #f0e6d4;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 28px 6px 12px;
+  max-width: 150px;
+  font-family: inherit;
+  font-size: 13px;
+  box-shadow: inset 0 0 0 1px rgba(226, 177, 90, 0.28);
+  cursor: pointer;
+}
+.drawing-select:focus {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(226, 177, 90, 0.7),
+    0 0 0 3px rgba(226, 177, 90, 0.15);
+}
+
+.stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  overflow: hidden;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 24%, rgba(240, 230, 210, 0.75) 50%, transparent 60%),
+    radial-gradient(1px 1px at 22% 62%, rgba(240, 230, 210, 0.35) 50%, transparent 60%),
+    radial-gradient(1.2px 1.2px at 31% 18%, rgba(243, 212, 138, 0.7) 50%, transparent 60%),
+    radial-gradient(1px 1px at 46% 74%, rgba(240, 230, 210, 0.4) 50%, transparent 60%),
+    radial-gradient(1px 1px at 58% 28%, rgba(240, 230, 210, 0.55) 50%, transparent 60%),
+    radial-gradient(1.4px 1.4px at 71% 16%, rgba(243, 212, 138, 0.85) 50%, transparent 60%),
+    radial-gradient(1px 1px at 78% 68%, rgba(240, 230, 210, 0.45) 50%, transparent 60%),
+    radial-gradient(1px 1px at 88% 36%, rgba(226, 177, 90, 0.55) 50%, transparent 60%),
+    radial-gradient(1.2px 1.2px at 16% 84%, rgba(240, 230, 210, 0.3) 50%, transparent 60%);
+}
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 32% 42%, rgba(226, 177, 90, 0.16), transparent 36%),
+    radial-gradient(circle at 74% 58%, rgba(158, 196, 200, 0.09), transparent 40%);
+  animation: cabin-light 26s ease-in-out infinite alternate;
+}
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.42) 100%);
+}
+@keyframes cabin-light {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); }
+  to { transform: translate3d(3%, 2%, 0) scale(1.08); }
+}
+
+.error-banner {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  max-height: 40%;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  background: rgba(42, 18, 14, 0.9);
+  color: #f0c2b0;
+  border-radius: 14px;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(240, 160, 130, 0.35);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  z-index: 5;
+  backdrop-filter: blur(10px);
+}
+
+/* Button that reveals the code column again when it is hidden. */
+.reveal-code {
+  position: absolute;
+  top: 20px;
+  left: 16px;
+  z-index: 10;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+/* A centred square that fits the (possibly non-square) animation area. Give your
+   <canvas> this class, so that drawings aren't stretched. */
+.canvas {
+  width: min(92cqw, 92cqh);
+  height: min(92cqw, 92cqh);
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.35));
+}
+
+/* ── Light mode ─────────────────────────────────────────────────────────── */
+/* Panels become warm paper. The canvas is inverted so cream strokes, which
+   were drawn for the dark stage, read as ink on that paper. */
+
+.app.light {
+  --ink: #2c261f;
+  --editor: #fffaf2;
+  --gold: #8d5e28;
+  --gold-dim: rgba(141, 94, 40, 0.08);
+  --gold-soft: rgba(141, 94, 40, 0.16);
+  --gutter: #a89880;
+  --comment: #9a8874;
+  --string: #3d6b4f;
+  --number: #8d5e28;
+  --atom: #2f6d78;
+  --type: #7a5420;
+  --operator: #a56b32;
+  color: #2c261f;
+  color-scheme: light;
+  background:
+    radial-gradient(ellipse at 12% 0%, #f8f1e4 0%, transparent 46%),
+    radial-gradient(ellipse at 90% 100%, #e4eee8 0%, transparent 48%),
+    #eadecb;
+}
+.app.light .code-col {
+  background:
+    linear-gradient(180deg, rgba(255, 252, 246, 0.7), transparent 90px),
+    #f7f1e6;
+  box-shadow:
+    0 16px 40px rgba(90, 60, 30, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.app.light .code-title { color: #8d5e28; }
+.app.light .code-title::before {
+  background: #c4893a;
+  box-shadow: 0 0 8px rgba(196, 137, 58, 0.6);
+}
+.app.light .code-editor-wrap,
+.app.light .code-editor {
+  background: #fffaf2;
+  box-shadow: inset 0 0 0 1px rgba(80, 52, 24, 0.08);
+}
+.app.light .icon-btn {
+  background: linear-gradient(180deg, #fffaf3, #f0e4d2);
+  color: #3a2e22;
+  border-color: rgba(141, 94, 40, 0.35);
+  box-shadow:
+    0 6px 14px rgba(90, 60, 30, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.app.light .icon-btn:hover {
+  background: linear-gradient(180deg, #fff, #f6ead8);
+  color: #8d5e28;
+}
+.app.light .reference {
+  background: rgba(255, 250, 242, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(80, 52, 24, 0.08);
+}
+.app.light .reference-summary { color: #6d5c48; }
+.app.light .reference-summary:hover,
+.app.light .reference-summary::before,
+.app.light .reference-group-title { color: #8d5e28; }
+.app.light .reference-sig { color: #7a5420; }
+.app.light .reference-desc { color: #8a7764; }
+.app.light .canvas-area {
+  background:
+    radial-gradient(ellipse at 50% 38%, #fbf6ee 0%, #f3eadc 52%, #e7dcc8 100%);
+  box-shadow:
+    0 16px 40px rgba(90, 60, 30, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.app.light .controls {
+  background: rgba(255, 250, 242, 0.78);
+  box-shadow:
+    0 10px 24px rgba(90, 60, 30, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.app.light .control-label { color: #6d5c48; }
+.app.light .slider {
+  background: linear-gradient(90deg, #e4d3bc, #c4a27a);
+}
+.app.light .slider::-moz-range-track { background: #e4d3bc; }
+.app.light .drawing-select {
+  background-color: #fffaf2;
+  color: #2c261f;
+  box-shadow: inset 0 0 0 1px rgba(141, 94, 40, 0.28);
+}
+.app.light .stage {
+  background-image:
+    radial-gradient(1.4px 1.4px at 12% 24%, rgba(90, 60, 30, 0.35) 50%, transparent 60%),
+    radial-gradient(1px 1px at 22% 62%, rgba(90, 60, 30, 0.2) 50%, transparent 60%),
+    radial-gradient(1.2px 1.2px at 31% 18%, rgba(141, 94, 40, 0.4) 50%, transparent 60%),
+    radial-gradient(1px 1px at 46% 74%, rgba(90, 60, 30, 0.18) 50%, transparent 60%),
+    radial-gradient(1px 1px at 58% 28%, rgba(90, 60, 30, 0.28) 50%, transparent 60%),
+    radial-gradient(1.4px 1.4px at 71% 16%, rgba(141, 94, 40, 0.45) 50%, transparent 60%),
+    radial-gradient(1px 1px at 78% 68%, rgba(90, 60, 30, 0.22) 50%, transparent 60%),
+    radial-gradient(1px 1px at 88% 36%, rgba(141, 94, 40, 0.3) 50%, transparent 60%),
+    radial-gradient(1.2px 1.2px at 16% 84%, rgba(90, 60, 30, 0.16) 50%, transparent 60%);
+}
+.app.light .stage::before {
+  background:
+    radial-gradient(circle at 30% 40%, rgba(232, 186, 120, 0.28), transparent 38%),
+    radial-gradient(circle at 74% 60%, rgba(160, 190, 184, 0.18), transparent 42%);
+}
+.app.light .stage::after {
+  background: radial-gradient(ellipse at center, transparent 56%, rgba(120, 80, 40, 0.16) 100%);
+}
+.app.light .canvas {
+  filter: invert(1) hue-rotate(180deg) drop-shadow(0 18px 28px rgba(80, 50, 20, 0.16));
+}
