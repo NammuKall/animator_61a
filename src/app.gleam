@@ -4,6 +4,8 @@ import builtins
 import drawing
 import editor
 import errors
+import gleam/float
+import gleam/int
 import gleam/list
 import gleam/result
 import lustre
@@ -34,6 +36,11 @@ const default_code = "fn draw(shape_slider: Int) -> List(Path) {\n  [Path(Line(P
 /// Stroke colour for every path until later problems add more control.
 const path_color = "#e8d8b0"
 
+/// Default and mid-range values for the sliders.
+const default_shape = 10
+
+const default_speed = 1.0
+
 // ── Model ──────────────────────────────────────────────────────────────────────
 
 pub type Model {
@@ -44,11 +51,17 @@ pub type Model {
     code_open: Bool,
     // Empty when the latest draw succeeded; otherwise a human-readable error.
     error: String,
+    // Shape slider value passed to draw (0–100).
+    shape_slider: Int,
+    // Playback rate: 1.0 is normal; negative plays backward.
+    speed: Float,
   )
 }
 
 pub type Msg {
   SetCode(String)
+  SetShapeSlider(Int)
+  SetSpeed(Float)
 
   // Layout controls
   ToggleCode
@@ -58,7 +71,13 @@ pub type Msg {
 
 pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
   #(
-    Model(source: "", code_open: True, error: ""),
+    Model(
+      source: "",
+      code_open: True,
+      error: "",
+      shape_slider: default_shape,
+      speed: default_speed,
+    ),
     // Effects that happen automatically at the start go here.
     effect.batch([
       editor.mount(default_code, SetCode),
@@ -79,15 +98,41 @@ fn run_source(shape_slider: Int, source: String) -> Result(List(Path), String) {
   }
 }
 
-/// Push paths to the canvas renderer. Always call this on a code change — even
-/// for an empty list or an unchanged drawing — so Gradescope's edit sequence
-/// is observed. Restart the clock so the new drawing animates from the start.
-fn push_drawing(paths: List(Path)) -> Effect(Msg) {
+/// Push paths to the canvas. Always call this when code or shape changes —
+/// even for an empty list — so Gradescope's edit sequence is observed.
+/// `restart` resets the clock (used on code edits so the new drawing plays
+/// from the start; shape-slider drags leave the clock alone).
+fn push_drawing(paths: List(Path), restart: Bool) -> Effect(Msg) {
   let rendered = list.map(paths, fn(path) { render.render_path(path, path_color) })
   effect.from(fn(_dispatch) {
     render.set_drawing(rendered)
-    render.reset_clock()
+    case restart {
+      True -> render.reset_clock()
+      False -> Nil
+    }
   })
+}
+
+fn push_speed(rate: Float) -> Effect(Msg) {
+  effect.from(fn(_dispatch) { render.set_speed(rate) })
+}
+
+fn refresh_drawing(
+  model: Model,
+  source: String,
+  shape_slider: Int,
+  restart: Bool,
+) -> #(Model, Effect(Msg)) {
+  case run_source(shape_slider, source) {
+    Ok(paths) -> #(
+      Model(..model, source: source, shape_slider: shape_slider, error: ""),
+      push_drawing(paths, restart),
+    )
+    Error(msg) -> #(
+      Model(..model, source: source, shape_slider: shape_slider, error: msg),
+      push_drawing([], restart),
+    )
+  }
 }
 
 // ── Update ─────────────────────────────────────────────────────────────────────
@@ -97,18 +142,14 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     ToggleCode -> #(Model(..model, code_open: !model.code_open), effect.none())
 
     // After each keystroke in the editor, evaluate draw and refresh the canvas.
-    SetCode(text) ->
-      case run_source(10, text) {
-        Ok(paths) -> #(
-          Model(..model, source: text, error: ""),
-          push_drawing(paths),
-        )
-        // Broken code: tell the user, and clear the canvas.
-        Error(msg) -> #(
-          Model(..model, source: text, error: msg),
-          push_drawing([]),
-        )
-      }
+    SetCode(text) -> refresh_drawing(model, text, model.shape_slider, True)
+
+    // Shape slider: re-run draw with the new value; do not touch speed.
+    SetShapeSlider(value) ->
+      refresh_drawing(model, model.source, value, False)
+
+    // Speed slider: change playback rate only; leave the drawing alone.
+    SetSpeed(rate) -> #(Model(..model, speed: rate), push_speed(rate))
   }
 }
 
@@ -136,7 +177,65 @@ fn view_anim(model: Model) -> Element(Msg) {
   html.div([attr.class("canvas-area")], [
     view_reveal_code(model),
     html.canvas([attr.id("animation-canvas"), attr.class("canvas")]),
+    view_controls(model),
     view_error(model),
+  ])
+}
+
+fn view_controls(model: Model) -> Element(Msg) {
+  html.div([attr.class("controls")], [
+    view_slider(
+      "Shape",
+      "shape-slider",
+      "0",
+      "100",
+      "1",
+      int.to_string(model.shape_slider),
+      fn(raw) {
+        case int.parse(raw) {
+          Ok(n) -> SetShapeSlider(n)
+          Error(_) -> SetShapeSlider(model.shape_slider)
+        }
+      },
+    ),
+    view_slider(
+      "Speed",
+      "speed-slider",
+      // Left end negative; right end above 1 (normal speed is 1.0).
+      "-2",
+      "2",
+      "0.1",
+      float.to_string(model.speed),
+      fn(raw) {
+        case float.parse(raw) {
+          Ok(rate) -> SetSpeed(rate)
+          Error(_) -> SetSpeed(model.speed)
+        }
+      },
+    ),
+  ])
+}
+
+fn view_slider(
+  label: String,
+  test_id: String,
+  min: String,
+  max: String,
+  step: String,
+  value: String,
+  on_input: fn(String) -> Msg,
+) -> Element(Msg) {
+  html.label([attr.class("control")], [
+    html.span([attr.class("control-label")], [html.text(label)]),
+    html.input([
+      attr.type_("range"),
+      attr.min(min),
+      attr.max(max),
+      attr.step(step),
+      attr.value(value),
+      attr.attribute("data-test-id", test_id),
+      event.on_input(on_input),
+    ]),
   ])
 }
 
