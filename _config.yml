@@ -1,0 +1,3 @@
+# GitHub Pages runs Jekyll on this repo. The dependency sources are not the site.
+exclude:
+  - build/packages
